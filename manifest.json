@@ -1,0 +1,16 @@
+{
+  "name": "PITCH/SLIP — Roof Estimator",
+  "short_name": "Pitch/Slip",
+  "description": "Field roof estimator: pitch gauge, material calculator, photo AI assessment, camera ruler, and PDF quotes for South African roofing jobs.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EDEAE2",
+  "theme_color": "#20242B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

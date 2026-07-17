@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>PITCH/SLIP — Roof Estimator ZA</title>
+
+<!-- PWA: installable on Android (Chrome "Install app") and iOS (Safari "Add to Home Screen") -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#20242B">
+<meta name="background-color" content="#EDEAE2">
+
+<!-- Android / Chrome -->
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+
+<!-- iOS Safari standalone app support -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pitch/Slip">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#EDEAE2;
+    --card:#FBFAF7;
+    --ink:#20242B;
+    --ink-soft:#5B6169;
+    --orange:#E8590C;
+    --orange-dark:#C24A08;
+    --slate:#2B5C73;
+    --slate-dark:#1E4356;
+    --line:#D3CFC3;
+    --danger:#B23A2E;
+    --good:#3C6E47;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;}
+  body{
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    background:
+      repeating-linear-gradient(45deg, transparent 0 18px, rgba(0,0,0,0.02) 18px 20px),
+      var(--paper);
+  }
+  #app{
+    width:100%;
+    max-width:480px;
+    min-height:100vh;
+    background:var(--paper);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    padding:22px 18px 14px;
+    background:var(--ink);
+    color:var(--paper);
+    position:relative;
+    overflow:hidden;
+  }
+  header .hazard{
+    position:absolute; top:0; left:0; right:0; height:6px;
+    background:repeating-linear-gradient(135deg, var(--orange) 0 14px, var(--ink) 14px 28px);
+  }
+  header h1{
+    font-family:'Oswald',sans-serif;
+    font-weight:700;
+    font-size:26px;
+    letter-spacing:1px;
+    margin:10px 0 2px;
+    text-transform:uppercase;
+  }
+  header h1 span{color:var(--orange);}
+  header .sub{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:#9BA3AD;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+  }
+  header .flagbar{
+    display:flex; gap:3px; margin-top:10px;
+  }
+  header .flagbar i{
+    flex:1; height:3px; display:block;
+  }
+
+  /* ---------- TABS CONTENT ---------- */
+  main{flex:1; padding:16px 16px 100px;}
+  .panel{display:none;}
+  .panel.active{display:block; animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:14px;
+    box-shadow:0 1px 0 rgba(0,0,0,0.03);
+  }
+  .card-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+  }
+  .card-label::before{
+    content:"";
+    width:8px;height:8px;
+    background:var(--orange);
+    display:inline-block;
+  }
+  h2.section-title{
+    font-family:'Oswald',sans-serif;
+    text-transform:uppercase;
+    font-size:15px;
+    letter-spacing:1px;
+    margin:22px 0 10px;
+    color:var(--ink);
+    display:flex; align-items:center; gap:10px;
+  }
+  h2.section-title::after{
+    content:"";
+    flex:1;
+    height:1px;
+    background:repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px);
+  }
+
+  /* ---------- FORM ELEMENTS ---------- */
+  label{
+    display:block;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin:12px 0 5px;
+  }
+  label:first-child{margin-top:0;}
+  input[type=text], input[type=number], select, textarea{
+    width:100%;
+    padding:11px 10px;
+    border:1px solid var(--line);
+    background:#fff;
+    border-radius:var(--radius);
+    font-family:'Inter',sans-serif;
+    font-size:15px;
+    color:var(--ink);
+  }
+  input[type=number]{font-family:'JetBrains Mono',monospace;}
+  input:focus, select:focus, textarea:focus{
+    outline:2px solid var(--orange);
+    outline-offset:0;
+  }
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .row3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+
+  select{appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--ink-soft) 50%),linear-gradient(135deg,var(--ink-soft) 50%,transparent 50%); background-position:calc(100% - 18px) center, calc(100% - 13px) center; background-size:5px 5px,5px 5px; background-repeat:no-repeat;}
+
+  button{
+    font-family:'Oswald',sans-serif;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    font-weight:600;
+    font-size:13px;
+    border:none;
+    cursor:pointer;
+    border-radius:var(--radius);
+  }
+  .btn-primary{
+    width:100%;
+    padding:14px;
+    background:var(--orange);
+    color:#fff;
+    margin-top:16px;
+  }
+  .btn-primary:active{background:var(--orange-dark);}
+  .btn-secondary{
+    width:100%;
+    padding:12px;
+    background:transparent;
+    color:var(--slate);
+    border:1.5px solid var(--slate);
+    margin-top:10px;
+  }
+  .btn-secondary:active{background:rgba(43,92,115,0.08);}
+  .btn-ghost{
+    background:none; border:none; color:var(--ink-soft);
+    font-family:'JetBrains Mono',monospace; font-size:11px; text-transform:uppercase;
+    padding:6px; letter-spacing:1px;
+  }
+
+  /* ---------- PITCH GAUGE ---------- */
+  .gauge-wrap{
+    display:flex; flex-direction:column; align-items:center;
+    padding:10px 0 6px;
+  }
+  svg#gaugeSvg{width:280px; height:170px; max-width:100%;}
+  .gauge-reading{
+    font-family:'JetBrains Mono',monospace;
+    font-size:44px;
+    font-weight:700;
+    color:var(--ink);
+    margin-top:6px;
+    letter-spacing:1px;
+  }
+  .gauge-reading span{font-size:20px; color:var(--ink-soft); font-weight:400;}
+  .gauge-degree{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    letter-spacing:1px;
+  }
+  .gauge-status{
+    margin-top:10px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    padding:6px 12px;
+    border-radius:20px;
+  }
+  .status-live{background:rgba(60,110,71,0.12); color:var(--good);}
+  .status-off{background:rgba(178,58,46,0.1); color:var(--danger);}
+  .status-manual{background:rgba(43,92,115,0.1); color:var(--slate);}
+  .pitch-note{
+    font-size:12px;
+    color:var(--ink-soft);
+    line-height:1.5;
+    margin-top:12px;
+  }
+  .hold-diagram{
+    display:flex; align-items:center; gap:10px;
+    background:#fff; border:1px dashed var(--line);
+    padding:10px; margin-top:14px; border-radius:var(--radius);
+    font-size:12px; color:var(--ink-soft); line-height:1.4;
+  }
+  .hold-diagram b{color:var(--ink);}
+
+  /* ---------- RESULTS TABLE ---------- */
+  table.results{width:100%; border-collapse:collapse; font-size:13px;}
+  table.results th{
+    text-align:left; font-family:'JetBrains Mono',monospace; font-size:10px;
+    text-transform:uppercase; letter-spacing:1px; color:var(--ink-soft);
+    padding:8px 6px; border-bottom:1.5px solid var(--ink);
+  }
+  table.results td{padding:9px 6px; border-bottom:1px solid var(--line); font-family:'JetBrains Mono',monospace;}
+  table.results td.item-name{font-family:'Inter',sans-serif; font-weight:500;}
+  table.results tr.total td{border-top:2px solid var(--ink); border-bottom:none; font-weight:700; padding-top:12px;}
+  .qty-badge{
+    background:var(--slate); color:#fff; font-size:11px; padding:2px 7px; border-radius:3px;
+    font-family:'JetBrains Mono',monospace;
+  }
+  .stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:6px;}
+  .stat-box{background:#fff; border:1px solid var(--line); padding:12px; text-align:center;}
+  .stat-box .num{font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:700; color:var(--slate-dark);}
+  .stat-box .lbl{font-family:'JetBrains Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:1px; color:var(--ink-soft); margin-top:3px;}
+
+  /* ---------- QUOTE LINE ITEMS ---------- */
+  .line-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px;
+  }
+  .line-item .li-name{font-weight:500;}
+  .line-item .li-sub{font-size:11px; color:var(--ink-soft); font-family:'JetBrains Mono',monospace;}
+  .line-item .li-price{font-family:'JetBrains Mono',monospace; font-weight:600;}
+  .grand-total{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-top:14px; padding-top:14px; border-top:2px solid var(--ink);
+  }
+  .grand-total .gt-label{font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:1px; font-size:14px;}
+  .grand-total .gt-num{font-family:'JetBrains Mono',monospace; font-size:26px; font-weight:700; color:var(--orange-dark);}
+  .vat-note{font-size:10.5px; color:var(--ink-soft); margin-top:4px; font-family:'JetBrains Mono',monospace;}
+
+  /* ---------- BOTTOM NAV ---------- */
+  nav#tabbar{
+    position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:480px;
+    background:var(--ink);
+    display:flex;
+    border-top:3px solid var(--orange);
+    z-index:50;
+  }
+  nav#tabbar button{
+    flex:1; background:none; padding:10px 2px 8px; color:#8A919B;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    border-radius:0;
+  }
+  nav#tabbar button.active{color:#fff;}
+  nav#tabbar button .ico{width:18px; height:18px;}
+  nav#tabbar button .tlabel{font-family:'JetBrains Mono',monospace; font-size:8.5px; letter-spacing:.3px; text-transform:uppercase;}
+  nav#tabbar button.active .tlabel{color:var(--orange);}
+
+  .empty-state{
+    text-align:center; padding:30px 10px; color:var(--ink-soft);
+  }
+  .empty-state .big{font-family:'Oswald',sans-serif; font-size:16px; text-transform:uppercase; color:var(--ink); margin-bottom:6px;}
+  .empty-state p{font-size:12.5px; line-height:1.5;}
+
+  .toast{
+    position:fixed; bottom:90px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:#fff; padding:11px 20px; border-radius:4px;
+    font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.5px;
+    opacity:0; transition:all .25s ease; z-index:100; pointer-events:none;
+    max-width:90%; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .field-note{font-size:11px; color:var(--ink-soft); margin-top:6px; line-height:1.4;}
+
+  /* ---------- PHOTO SURVEY ---------- */
+  .photo-dropzone{
+    border:2px dashed var(--line);
+    background:#fff;
+    padding:32px 16px;
+    text-align:center;
+    cursor:pointer;
+    border-radius:var(--radius);
+    transition:border-color .15s ease;
+  }
+  .photo-dropzone:active{border-color:var(--orange);}
+  .photo-dropzone .pd-icon{font-size:30px; margin-bottom:8px;}
+  .photo-dropzone .pd-text{font-size:12.5px; color:var(--ink-soft); line-height:1.5;}
+  .photo-dropzone .pd-text b{color:var(--ink); font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:.5px; font-size:13px;}
+  #photoPreview{
+    width:100%; max-height:320px; object-fit:cover;
+    border-radius:var(--radius); border:1px solid var(--line); display:block;
+  }
+  .ai-card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin-bottom:14px; position:relative;
+  }
+  .ai-card .ai-header{
+    display:flex; align-items:center; gap:8px; margin-bottom:10px;
+  }
+  .ai-card .ai-header .dot{width:8px; height:8px; border-radius:50%; background:var(--good); flex-shrink:0;}
+  .ai-card .ai-header .ai-title{
+    font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:1.5px;
+    text-transform:uppercase; color:var(--ink-soft);
+  }
+  .ai-card .ai-body{font-size:13.5px; line-height:1.65; color:var(--ink); white-space:pre-wrap;}
+  .ai-card .ai-body h4{
+    font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:12.5px;
+    letter-spacing:.5px; color:var(--slate-dark); margin:14px 0 4px;
+  }
+  .ai-card .ai-body h4:first-child{margin-top:0;}
+  .ai-loading{
+    display:flex; align-items:center; gap:10px; padding:6px 0;
+    font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-soft);
+  }
+  .spinner{
+    width:16px; height:16px; border:2px solid var(--line); border-top-color:var(--orange);
+    border-radius:50%; animation:spin .8s linear infinite; flex-shrink:0;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .ai-error{color:var(--danger); font-size:12.5px; line-height:1.5;}
+  .ai-disclaimer{
+    margin-top:12px; padding-top:10px; border-top:1px dashed var(--line);
+    font-size:10.5px; color:var(--ink-soft); font-family:'JetBrains Mono',monospace; line-height:1.5;
+  }
+
+  /* ---------- PHOTO RULER ---------- */
+  .ruler-live-frame{
+    position:relative; border:1px solid var(--line); border-radius:var(--radius);
+    overflow:hidden; background:#0a0a0a; line-height:0;
+  }
+  .live-badge{
+    position:absolute; top:8px; left:8px;
+    background:rgba(178,58,46,0.92); color:#fff;
+    font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:1.5px;
+    padding:4px 9px; border-radius:3px; display:flex; align-items:center; gap:6px;
+  }
+  .live-badge .pulse-dot{
+    width:6px; height:6px; border-radius:50%; background:#fff; animation:livepulse 1.1s infinite;
+  }
+  @keyframes livepulse{0%,100%{opacity:1;} 50%{opacity:.25;}}
+  .ruler-reticle{
+    position:absolute; top:50%; left:50%; width:30px; height:30px;
+    margin:-15px 0 0 -15px; border:2px solid rgba(255,255,255,0.85);
+    border-radius:50%; pointer-events:none;
+  }
+  .ruler-reticle::after{
+    content:""; position:absolute; top:50%; left:50%; width:4px; height:4px;
+    margin:-2px 0 0 -2px; background:var(--orange); border-radius:50%;
+  }
+  #rulerCanvasWrap{
+    border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; line-height:0;
+    margin-top:2px;
+  }
+  #rulerCanvas{ width:100%; height:auto; display:block; touch-action:none; cursor:crosshair; }
+  .ruler-instruction{
+    font-family:'Inter',sans-serif; font-size:13.5px; color:var(--ink);
+    background:#fff; border-left:3px solid var(--orange); padding:10px 12px;
+    line-height:1.5; margin-bottom:4px;
+  }
+  .chip-row{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; margin-bottom:4px; }
+  .chip{
+    background:#fff; border:1px solid var(--slate); color:var(--slate);
+    font-family:'JetBrains Mono',monospace; font-size:10.5px; padding:6px 10px;
+    border-radius:20px; letter-spacing:.3px; text-transform:none;
+  }
+  .chip:active{ background:var(--slate); color:#fff; }
+  .scale-badge{
+    background:rgba(60,110,71,0.1); color:var(--good); font-family:'JetBrains Mono',monospace;
+    font-size:11.5px; padding:8px 10px; border-radius:3px; margin-bottom:4px;
+  }
+  .ruler-result-num{
+    font-family:'JetBrains Mono',monospace; font-size:38px; font-weight:700; color:var(--ink);
+    text-align:center; margin:6px 0 2px;
+  }
+  .ruler-result-num span{ font-size:16px; color:var(--ink-soft); font-weight:400; }
+  .send-row{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .send-row button{
+    background:var(--slate); color:#fff; padding:9px 4px; font-size:10.5px; letter-spacing:.3px;
+  }
+  .send-row button:active{ background:var(--slate-dark); }
+  .waste-slider-val{font-family:'JetBrains Mono',monospace; color:var(--orange-dark); font-weight:700;}
+  input[type=range]{-webkit-appearance:none; width:100%; height:4px; background:var(--line); margin-top:8px;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:18px; background:var(--orange); border-radius:50%; cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="hazard"></div>
+    <div class="sub">FIELD TOOL · NO SIGNAL REQUIRED</div>
+    <h1>PITCH<span>/</span>SLIP</h1>
+    <div class="sub">Roof Estimator · South Africa</div>
+    <div class="flagbar">
+      <i style="background:#E03C31;"></i><i style="background:#FFFFFF;"></i><i style="background:#007A4D;"></i><i style="background:#001489;"></i><i style="background:#FFB612;"></i><i style="background:#000000;"></i>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ===================== PANEL 1: PITCH GAUGE ===================== -->
+    <section class="panel active" id="panel-pitch">
+      <div class="card">
+        <div class="card-label">Inclinometer</div>
+        <div class="gauge-wrap">
+          <svg id="gaugeSvg" viewBox="0 0 280 170">
+            <path id="gaugeArc" d="M 20 160 A 120 120 0 0 1 260 160" fill="none" stroke="#D3CFC3" stroke-width="14" stroke-linecap="round"/>
+            <g id="tickGroup"></g>
+            <line id="needle" x1="140" y1="160" x2="140" y2="52" stroke="#E8590C" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="140" cy="160" r="9" fill="#20242B"/>
+            <circle cx="140" cy="160" r="4" fill="#E8590C"/>
+          </svg>
+          <div class="gauge-reading" id="pitchReading">26.6<span>°</span></div>
+          <div class="gauge-degree" id="degReading">degrees from horizontal</div>
+          <div class="gauge-status status-off" id="gaugeStatus">SENSOR OFF</div>
+        </div>
+
+        <button class="btn-primary" id="btnEnableSensor">Enable Motion Sensor</button>
+        <button class="btn-secondary" id="btnLockPitch">Lock This Reading → Use in Calculator</button>
+
+        <div class="hold-diagram">
+          <span>📱</span>
+          <span>Hold phone flat against the roof surface, screen facing up, top edge pointed toward the ridge. Keep still while reading stabilises.</span>
+        </div>
+
+        <div class="pitch-note">
+          No motion sensor? Use the manual slider below.
+        </div>
+        <label for="manualPitch">Manual Pitch Entry — <span class="waste-slider-val" id="manualPitchVal">26.6°</span></label>
+        <input type="range" id="manualPitch" min="0" max="60" step="0.5" value="26.6">
+      </div>
+
+      <div class="card">
+        <div class="card-label">Reference — Minimum Pitch Guidance</div>
+        <table class="results">
+          <tr><th>Covering</th><th>Typical Min. Pitch</th><th>Notes</th></tr>
+          <tr><td class="item-name">IBR / Corrugated Sheeting</td><td>5°</td><td>Down to 3° with sealed laps</td></tr>
+          <tr><td class="item-name">Chromadek® Sheeting</td><td>5°</td><td>Concealed-fix systems lower</td></tr>
+          <tr><td class="item-name">Concrete Tiles</td><td>17.5°</td><td>12.5° with extra underlay</td></tr>
+          <tr><td class="item-name">Clay Tiles</td><td>22°–26°</td><td>Check manufacturer spec</td></tr>
+        </table>
+        <div class="field-note">General trade guidance only — always confirm minimum pitch against the manufacturer's data sheet and SANS 10400-L before specifying.</div>
+      </div>
+    </section>
+
+    <!-- ===================== PANEL 2: PHOTO SURVEY + AI ASSESSMENT ===================== -->
+    <section class="panel" id="panel-survey">
+      <div class="card">
+        <div class="card-label">Site Photo</div>
+        <div id="photoDropzone" class="photo-dropzone">
+          <div class="pd-icon">📷</div>
+          <div class="pd-text"><b>Take or upload a roof photo</b><br>Stand back far enough to capture the full slope</div>
+        </div>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none;">
+        <img id="photoPreview" style="display:none;">
+        <div class="row2" id="photoActionsRow" style="display:none;">
+          <button class="btn-secondary" id="btnRetakePhoto" style="margin-top:10px;">Retake / Replace</button>
+          <button class="btn-secondary" id="btnClearPhoto" style="margin-top:10px;">Remove</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Desired Outcome</div>
+        <label for="desiredMaterial">Target Roof Covering</label>
+        <select id="desiredMaterial">
+          <option value="Concrete roof tiles">Concrete Roof Tiles</option>
+          <option value="Clay roof tiles">Clay Roof Tiles</option>
+          <option value="IBR / corrugated steel sheeting">IBR / Corrugated Steel Sheeting</option>
+          <option value="Chromadek pre-painted steel sheeting">Chromadek® Steel Sheeting</option>
+        </select>
+        <label for="desiredColor">Target Colour / Finish</label>
+        <input type="text" id="desiredColor" placeholder="e.g. Charcoal grey, Terracotta, Slate blue">
+
+        <button class="btn-primary" id="btnAnalyzePhoto">Get AI Roof Assessment</button>
+        <div class="field-note">Claude will inspect the photo and describe the current condition plus a written picture of how the target covering and colour would likely look — this is a descriptive AI assessment, not a photo-edited render.</div>
+      </div>
+
+      <div id="aiResultCard"></div>
+    </section>
+
+    <!-- ===================== PANEL 3: PHOTO RULER ===================== -->
+    <section class="panel" id="panel-ruler">
+      <div class="card">
+        <div class="card-label">Live Camera Ruler</div>
+
+        <div id="rulerStartWrap">
+          <button class="btn-primary" id="btnStartCamera">Start Live Camera</button>
+          <div class="field-note">Point the camera at the surface. The feed streams live below — tap Capture Frame to freeze it, then tap two points to measure.</div>
+          <button class="btn-secondary" id="btnUploadInstead">Or Upload a Photo Instead</button>
+          <input type="file" id="rulerInput" accept="image/*" style="display:none;">
+        </div>
+
+        <video id="rulerVideo" playsinline autoplay muted style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></video>
+
+        <div id="rulerLiveWrap" style="display:none;">
+          <div class="ruler-live-frame">
+            <canvas id="rulerCanvas"></canvas>
+            <div class="live-badge" id="liveBadge"><span class="pulse-dot"></span>LIVE</div>
+            <div class="ruler-reticle" id="rulerReticle"></div>
+          </div>
+          <button class="btn-primary" id="btnCaptureFrame">Capture Frame</button>
+          <button class="btn-secondary" id="btnStopCamera">Stop Camera</button>
+        </div>
+
+        <button class="btn-secondary" id="btnNewRulerPhoto" style="display:none;">Retake</button>
+      </div>
+
+      <div class="card" id="rulerStepCard" style="display:none;">
+        <div class="ruler-instruction" id="rulerInstruction">Tap two points along a known-length reference.</div>
+
+        <div id="rulerCalibrateForm" style="display:none;">
+          <label>Quick Reference Lengths</label>
+          <div class="chip-row" id="chipRow">
+            <button class="chip" data-len="0.222">Brick (222mm)</button>
+            <button class="chip" data-len="0.297">A4 long edge</button>
+            <button class="chip" data-len="0.813">Std door (813mm)</button>
+            <button class="chip" data-len="1">Tape 1m</button>
+            <button class="chip" data-len="0.42">Roof tile (420mm)</button>
+          </div>
+          <label for="knownLength">Known Length of Tapped Line (m)</label>
+          <input type="number" id="knownLength" step="0.001" placeholder="e.g. 0.222">
+          <button class="btn-primary" id="btnSetScale">Set Scale</button>
+        </div>
+
+        <div id="rulerMeasureForm" style="display:none;">
+          <div class="scale-badge" id="scaleBadge"></div>
+          <button class="btn-secondary" id="btnRecalibrate">Recalibrate Reference</button>
+        </div>
+      </div>
+
+      <div id="rulerResultCard"></div>
+    </section>
+
+    <!-- ===================== PANEL 4: MATERIAL CALCULATOR ===================== -->
+    <section class="panel" id="panel-calc">
+
+      <h2 class="section-title">Roof Geometry</h2>
+      <div class="card">
+        <label for="calcMethod">Input Method</label>
+        <select id="calcMethod">
+          <option value="footprint">Footprint L × W (auto-adjust for pitch)</option>
+          <option value="area">Known Roof Surface Area</option>
+        </select>
+
+        <div id="footprintInputs">
+          <div class="row2">
+            <div>
+              <label for="roofLength">Length (m)</label>
+              <input type="number" id="roofLength" value="12" min="0" step="0.1">
+            </div>
+            <div>
+              <label for="roofWidth">Width (m)</label>
+              <input type="number" id="roofWidth" value="9" min="0" step="0.1">
+            </div>
+          </div>
+        </div>
+        <div id="areaInputs" style="display:none;">
+          <label for="roofArea">Roof Surface Area (m²)</label>
+          <input type="number" id="roofArea" value="140" min="0" step="0.1">
+        </div>
+
+        <label for="calcPitch">Roof Pitch — <span class="waste-slider-val" id="calcPitchVal">26.6°</span></label>
+        <input type="range" id="calcPitch" min="0" max="60" step="0.5" value="26.6">
+        <div class="field-note" id="pitchSourceNote">Using manual entry. Lock a reading from the Pitch tab to sync automatically.</div>
+
+        <div class="row2">
+          <div>
+            <label for="ridgeLength">Ridge Length (m)</label>
+            <input type="number" id="ridgeLength" value="12" min="0" step="0.1">
+          </div>
+          <div>
+            <label for="perimeter">Perimeter (m)</label>
+            <input type="number" id="perimeter" value="42" min="0" step="0.1">
+          </div>
+        </div>
+
+        <label for="wasteFactor">Waste / Overage — <span class="waste-slider-val" id="wasteVal">12%</span></label>
+        <input type="range" id="wasteFactor" min="5" max="25" step="1" value="12">
+        <div class="field-note">Cut complexity: simple gable ~10%, hips/valleys ~15%, cut-up roof ~20%+</div>
+
+        <label for="material">Roof Covering</label>
+        <select id="material">
+          <option value="concrete" data-perm2="10" selected>Concrete Roof Tiles (≈10/m²)</option>
+          <option value="clay" data-perm2="12">Clay Roof Tiles (≈12/m²)</option>
+          <option value="ibr" data-perm2="0">IBR / Corrugated Steel Sheeting (per m²)</option>
+          <option value="chromadek" data-perm2="0">Chromadek® Steel Sheeting (per m²)</option>
+        </select>
+
+        <button class="btn-primary" id="btnCalculate">Calculate Materials</button>
+      </div>
+
+      <div id="calcResults"></div>
+    </section>
+
+    <!-- ===================== PANEL 5: QUOTE ===================== -->
+    <section class="panel" id="panel-quote">
+      <h2 class="section-title">Customer & Job Info</h2>
+      <div class="card">
+        <div class="row2">
+          <div>
+            <label for="custName">Customer Name</label>
+            <input type="text" id="custName" placeholder="Jane Homeowner">
+          </div>
+          <div>
+            <label for="custPhone">Phone</label>
+            <input type="text" id="custPhone" placeholder="082 555 0100">
+          </div>
+        </div>
+        <label for="custAddr">Job Address</label>
+        <input type="text" id="custAddr" placeholder="12 Kiepersol Ave, Centurion">
+        <div class="row2">
+          <div>
+            <label for="companyName">Your Company</label>
+            <input type="text" id="companyName" placeholder="Summit Roofing (Pty) Ltd">
+          </div>
+          <div>
+            <label for="quoteNum">Quote #</label>
+            <input type="text" id="quoteNum" placeholder="Auto">
+          </div>
+        </div>
+      </div>
+
+      <h2 class="section-title">Pricing (ZAR)</h2>
+      <div class="card">
+        <div class="row2">
+          <div>
+            <label for="priceCover">R / Tile or m²</label>
+            <input type="number" id="priceCover" value="12" step="0.5">
+          </div>
+          <div>
+            <label for="priceBatten">R / m Battens</label>
+            <input type="number" id="priceBatten" value="9" step="0.5">
+          </div>
+        </div>
+        <div class="row3" style="margin-top:0;">
+          <div>
+            <label for="priceUnderlayment">R / U'lay Roll</label>
+            <input type="number" id="priceUnderlayment" value="390">
+          </div>
+          <div>
+            <label for="priceRidge">R / m Ridge</label>
+            <input type="number" id="priceRidge" value="140">
+          </div>
+          <div>
+            <label for="priceNail">R / kg Nails</label>
+            <input type="number" id="priceNail" value="55">
+          </div>
+        </div>
+        <div class="row2" style="margin-top:0;">
+          <div>
+            <label for="priceFlashing">R / m Barge/Flashing</label>
+            <input type="number" id="priceFlashing" value="95">
+          </div>
+          <div>
+            <label for="laborRate">Labour R/m²</label>
+            <input type="number" id="laborRate" value="150">
+          </div>
+        </div>
+        <label for="marginPct">Overhead & Profit Margin — <span class="waste-slider-val" id="marginVal">20%</span></label>
+        <input type="range" id="marginPct" min="0" max="50" step="1" value="20">
+        <label for="vatPct">VAT — <span class="waste-slider-val" id="vatVal">15%</span></label>
+        <input type="range" id="vatPct" min="0" max="20" step="0.5" value="15">
+      </div>
+
+      <h2 class="section-title">Quote Preview</h2>
+      <div class="card" id="quotePreview">
+        <div class="empty-state">
+          <div class="big">No Estimate Yet</div>
+          <p>Run the Material Calculator tab first — your itemised quote builds automatically from those results.</p>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btnGeneratePDF">Generate PDF Quote</button>
+    </section>
+
+  </main>
+
+  <nav id="tabbar">
+    <button data-tab="pitch" class="active">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12L16 8"/></svg>
+      <span class="tlabel">Pitch</span>
+    </button>
+    <button data-tab="survey">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8a2 2 0 012-2h1l1.5-2h7L17 6h1a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V8z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span class="tlabel">Photo AI</span>
+    </button>
+    <button data-tab="ruler">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="8" width="19" height="8" rx="1" transform="rotate(-15 12 12)"/><path d="M6.7 9.3l.7 1.7M9.4 8.4l.7 1.7M12.1 7.5l.7 1.7M14.8 6.6l.7 1.7" stroke-width="1.6"/></svg>
+      <span class="tlabel">Ruler</span>
+    </button>
+    <button data-tab="calc">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h2M12 12h2M16 12h2M8 16h2M12 16h2M16 16h2"/></svg>
+      <span class="tlabel">Materials</span>
+    </button>
+    <button data-tab="quote">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M9 12h6M9 16h6M9 8h3"/></svg>
+      <span class="tlabel">Quote</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ============================================================
+   TAB NAVIGATION
+============================================================ */
+const tabBtns = document.querySelectorAll('#tabbar button');
+const panels = document.querySelectorAll('.panel');
+let cameraIsLive = false; // declared early: referenced by tab-switch handler below, defined fully in the Ruler section
+tabBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const leavingRuler = document.getElementById('panel-ruler').classList.contains('active') && btn.dataset.tab !== 'ruler';
+    tabBtns.forEach(b=>b.classList.remove('active'));
+    panels.forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+    if(leavingRuler && cameraIsLive){
+      cameraIsLive = false; // pause the live render loop; stream stays granted, just paused
+    }
+    if(btn.dataset.tab === 'ruler' && rulerStream && !rulerFrozen && !cameraIsLive){
+      cameraIsLive = true;
+      if(!liveLoopActive){ liveLoopActive = true; requestAnimationFrame(liveRenderLoop); }
+    }
+  });
+});
+
+function showToast(msg, ms=2200){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove('show'), ms);
+}
+
+function fmtR(n){
+  return 'R ' + Number(n).toLocaleString('en-ZA', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+/* ============================================================
+   PITCH GAUGE — Device Orientation (degrees, SA standard)
+   Reads raw accelerometer (devicemotion) rather than the fused
+   deviceorientation signal, since orientation events are passed
+   through a sensor-fusion filter (gyro+compass) that adds lag.
+   Raw acceleration-including-gravity reacts the instant the phone
+   tilts, and a requestAnimationFrame loop repaints every frame so
+   the needle tracks elevation changes with no perceptible delay.
+============================================================ */
+let sensorActive = false;
+let lockedPitch = 26.6; // degrees from horizontal
+let pitchSource = 'manual';
+let latestAngle = 26.6;
+let liveLoopRunning = false;
+
+const needle = document.getElementById('needle');
+const pitchReading = document.getElementById('pitchReading');
+const degReading = document.getElementById('degReading');
+const gaugeStatus = document.getElementById('gaugeStatus');
+const tickGroup = document.getElementById('tickGroup');
+
+// draw tick marks on the arc (0 to 90 degrees mapped across the semicircle)
+(function drawTicks(){
+  const cx=140, cy=160, r=120;
+  for(let deg=0; deg<=90; deg+=10){
+    const rad = Math.PI * (1 - deg/90); // 180deg at left(0) to 0deg at right(90)
+    const x1 = cx + r*Math.cos(rad);
+    const y1 = cy - r*Math.sin(rad);
+    const x2 = cx + (r-12)*Math.cos(rad);
+    const y2 = cy - (r-12)*Math.sin(rad);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+    line.setAttribute('stroke','#5B6169'); line.setAttribute('stroke-width','2');
+    tickGroup.appendChild(line);
+  }
+})();
+
+function updateGaugeVisual(angleFromHorizontal){
+  // clamp 0-90 for the visual needle, but allow up to 60 for entry
+  let aVisual = Math.max(0, Math.min(90, angleFromHorizontal));
+  const cx=140, cy=160, r=108;
+  const rad = Math.PI * (1 - aVisual/90);
+  const x2 = cx + r*Math.cos(rad);
+  const y2 = cy - r*Math.sin(rad);
+  needle.setAttribute('x2', x2);
+  needle.setAttribute('y2', y2);
+
+  const rounded = Math.round(angleFromHorizontal*2)/2; // nearest 0.5 degree
+  pitchReading.innerHTML = rounded.toFixed(1) + '<span>°</span>';
+  degReading.textContent = 'degrees from horizontal';
+  lockedPitch = rounded;
+}
+
+let currentAngle = 26.6;
+updateGaugeVisual(currentAngle);
+
+// Raw accelerometer handler — no fusion filter, so this fires the moment
+// the phone's tilt changes and is used directly (no smoothing/averaging).
+function handleMotion(e){
+  const acc = e.accelerationIncludingGravity;
+  if(!acc || acc.y === null || acc.z === null || acc.y === undefined) return;
+  const y = acc.y, z = acc.z;
+  if(y === 0 && z === 0) return;
+  // Angle between the gravity vector and the plane of the phone when it's
+  // laid flat screen-up against the roof: 0° = flat/horizontal, 90° = vertical.
+  let angle = Math.atan2(Math.abs(y), Math.abs(z)) * 180/Math.PI;
+  if(!isFinite(angle)) return;
+  latestAngle = Math.max(0, Math.min(90, angle));
+  if(!liveLoopRunning){
+    liveLoopRunning = true;
+    requestAnimationFrame(gaugeRenderLoop);
+  }
+}
+
+// Fallback for the rare browser without accelerationIncludingGravity support.
+function handleOrientation(e){
+  if(e.beta === null) return;
+  let angle = Math.abs(e.beta);
+  if(angle > 90) angle = 180 - angle;
+  latestAngle = angle;
+  if(!liveLoopRunning){
+    liveLoopRunning = true;
+    requestAnimationFrame(gaugeRenderLoop);
+  }
+}
+
+// Repaint every animation frame while the sensor is active, decoupled from
+// event arrival rate — this is what makes the needle feel instant rather
+// than stepping only when a new sensor event happens to fire.
+function gaugeRenderLoop(){
+  if(!sensorActive){ liveLoopRunning = false; return; }
+  currentAngle = latestAngle;
+  updateGaugeVisual(currentAngle);
+  gaugeStatus.textContent = 'LIVE READING';
+  gaugeStatus.className = 'gauge-status status-live';
+  requestAnimationFrame(gaugeRenderLoop);
+}
+
+document.getElementById('btnEnableSensor').addEventListener('click', async ()=>{
+  const hasMotion = 'DeviceMotionEvent' in window;
+  const needsMotionPerm = hasMotion && typeof DeviceMotionEvent.requestPermission === 'function';
+  const needsOrientPerm = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+
+  try{
+    if(needsMotionPerm){
+      const res = await DeviceMotionEvent.requestPermission();
+      if(res !== 'granted'){ showToast('Permission denied — use manual slider'); return; }
+    }
+    if(needsOrientPerm){
+      // Some iOS versions gate orientation separately; request it too so the
+      // fallback path works if accelerationIncludingGravity is unavailable.
+      try{ await DeviceOrientationEvent.requestPermission(); }catch(e){}
+    }
+  }catch(err){
+    showToast('Sensor unavailable on this device');
+    return;
+  }
+
+  if(hasMotion){
+    window.addEventListener('devicemotion', handleMotion, {passive:true});
+    sensorActive = true;
+    showToast('Motion sensor enabled — instant readout');
+  } else if('DeviceOrientationEvent' in window){
+    window.addEventListener('deviceorientation', handleOrientation, {passive:true});
+    sensorActive = true;
+    showToast('Motion sensor enabled');
+  } else {
+    showToast('No motion sensor detected — use manual slider below');
+    gaugeStatus.textContent = 'NO SENSOR';
+    gaugeStatus.className = 'gauge-status status-off';
+  }
+});
+
+document.getElementById('manualPitch').addEventListener('input', (e)=>{
+  const deg = parseFloat(e.target.value);
+  document.getElementById('manualPitchVal').textContent = deg.toFixed(1)+'°';
+  currentAngle = deg;
+  updateGaugeVisual(deg);
+  gaugeStatus.textContent = 'MANUAL ENTRY';
+  gaugeStatus.className = 'gauge-status status-manual';
+  pitchSource = 'manual-slider';
+});
+
+document.getElementById('btnLockPitch').addEventListener('click', ()=>{
+  const calcPitch = document.getElementById('calcPitch');
+  calcPitch.value = lockedPitch;
+  document.getElementById('calcPitchVal').textContent = lockedPitch.toFixed(1)+'°';
+  document.getElementById('pitchSourceNote').textContent = 'Synced from Pitch Gauge reading: '+lockedPitch.toFixed(1)+'°.';
+  pitchSource = 'gauge';
+  showToast('Locked '+lockedPitch.toFixed(1)+'° → sent to Materials tab');
+});
+
+/* ============================================================
+   PHOTO SURVEY + AI ASSESSMENT
+============================================================ */
+let photoBase64 = null;
+let photoMediaType = null;
+
+const photoDropzone = document.getElementById('photoDropzone');
+const photoInput = document.getElementById('photoInput');
+const photoPreview = document.getElementById('photoPreview');
+const photoActionsRow = document.getElementById('photoActionsRow');
+
+photoDropzone.addEventListener('click', ()=> photoInput.click());
+
+photoInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  photoMediaType = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const dataUrl = reader.result;
+    photoBase64 = dataUrl.split(',')[1];
+    photoPreview.src = dataUrl;
+    photoPreview.style.display = 'block';
+    photoDropzone.style.display = 'none';
+    photoActionsRow.style.display = 'grid';
+  };
+  reader.onerror = ()=> showToast('Could not read that photo — try again');
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('btnRetakePhoto').addEventListener('click', ()=> photoInput.click());
+document.getElementById('btnClearPhoto').addEventListener('click', ()=>{
+  photoBase64 = null; photoMediaType = null;
+  photoInput.value = '';
+  photoPreview.style.display = 'none';
+  photoDropzone.style.display = 'block';
+  photoActionsRow.style.display = 'none';
+  document.getElementById('aiResultCard').innerHTML = '';
+});
+
+document.getElementById('btnAnalyzePhoto').addEventListener('click', runAiAssessment);
+
+async function runAiAssessment(){
+  const resultCard = document.getElementById('aiResultCard');
+  if(!photoBase64){
+    showToast('Add a roof photo first');
+    return;
+  }
+  const targetMaterial = document.getElementById('desiredMaterial').value;
+  const targetColor = document.getElementById('desiredColor').value.trim() || 'a colour that suits the property';
+
+  resultCard.innerHTML = `
+    <div class="ai-card">
+      <div class="ai-header"><span class="dot" style="background:var(--orange); animation:pulse 1s infinite;"></span><span class="ai-title">Analysing Photo</span></div>
+      <div class="ai-loading"><span class="spinner"></span> Claude is inspecting the roof in your photo…</div>
+    </div>
+  `;
+
+  const prompt = `You are assisting a South African roofing contractor doing a site survey. Look closely at the attached roof photo.
+
+Target replacement covering: ${targetMaterial}
+Target colour/finish: ${targetColor}
+
+Respond in this exact structure with plain section headers (no markdown symbols, no asterisks):
+
+CURRENT CONDITION
+2-4 sentences on the existing roof covering, apparent condition, and any visible issues (cracked/slipped tiles, rust, moss, sagging, damaged flashing, etc). If a roof isn't clearly visible, say so plainly.
+
+ESTIMATED PITCH & STYLE
+1-2 sentences estimating the roof pitch category (low/conventional/steep) and describing the roof style (hip, gable, mono-pitch, etc) from what's visible.
+
+POSSIBLE OUTCOME WITH ${targetMaterial.toUpperCase()}
+3-5 sentences painting a vivid, concrete word-picture of how this specific house would likely look after re-roofing in ${targetMaterial}, finished in ${targetColor}. Reference the visible walls, trim, or surroundings in the photo for contrast/complement. Be specific and descriptive, like a contractor talking a homeowner through the vision.
+
+THINGS TO FLAG ON SITE
+2-3 short bullet-style lines (use a leading dash) on practical considerations — e.g. structural load if switching material weight class, flashing/valley details, or condition issues worth a closer look.
+
+Keep the entire response under 220 words. Do not use markdown formatting like ** or #, just plain text with the section headers exactly as given.`;
+
+  try{
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: photoMediaType, data: photoBase64 } },
+            { type: "text", text: prompt }
+          ]
+        }]
+      })
+    });
+
+    if(!response.ok){
+      throw new Error('API returned status '+response.status);
+    }
+    const data = await response.json();
+    const textBlocks = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text);
+    const fullText = textBlocks.join('\n').trim();
+
+    if(!fullText){
+      throw new Error('Empty response');
+    }
+
+    renderAiResult(fullText, targetMaterial, targetColor);
+  }catch(err){
+    resultCard.innerHTML = `
+      <div class="ai-card">
+        <div class="ai-header"><span class="dot" style="background:var(--danger);"></span><span class="ai-title">Assessment Failed</span></div>
+        <div class="ai-error">Couldn't reach the AI assessment service. Check your connection and try again.</div>
+      </div>
+    `;
+  }
+}
+
+function renderAiResult(text, targetMaterial, targetColor){
+  const resultCard = document.getElementById('aiResultCard');
+  // Split into sections based on the ALL-CAPS headers we asked for
+  const headers = ['CURRENT CONDITION','ESTIMATED PITCH & STYLE','POSSIBLE OUTCOME WITH '+targetMaterial.toUpperCase(),'THINGS TO FLAG ON SITE'];
+  let html = text;
+  headers.forEach(h=>{
+    const re = new RegExp('(^|\\n)'+h.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
+    html = html.replace(re, '\n@@H@@'+h+'@@/H@@\n');
+  });
+  const parts = html.split('@@H@@').map(p=>p.trim()).filter(Boolean);
+  let bodyHtml = '';
+  parts.forEach(p=>{
+    const m = p.match(/^(.*?)@@\/H@@\s*([\s\S]*)$/);
+    if(m){
+      bodyHtml += `<h4>${m[1].trim()}</h4><div>${escapeHtml(m[2].trim())}</div>`;
+    } else {
+      bodyHtml += `<div>${escapeHtml(p)}</div>`;
+    }
+  });
+
+  resultCard.innerHTML = `
+    <div class="ai-card">
+      <div class="ai-header"><span class="dot"></span><span class="ai-title">AI Roof Assessment</span></div>
+      <div class="ai-body">${bodyHtml}</div>
+      <div class="ai-disclaimer">Generated by Claude from your photo. This is a written description, not a photo-edited render — treat it as a talking point for client conversations, not a guaranteed visual result.</div>
+    </div>
+  `;
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ============================================================
+   PHOTO RULER — live camera viewfinder, freeze frame to measure
+   Not true AR: this scales pixel distance by a reference object's
+   real length, so it only stays accurate when the reference and
+   the measured line are roughly in the same plane, photographed
+   square-on rather than at an oblique angle. The camera streams
+   live so you can frame the shot, then a frozen frame is used for
+   precise tapping (a moving image can't give a stable scale).
+============================================================ */
+const rulerStartWrap = document.getElementById('rulerStartWrap');
+const rulerLiveWrap = document.getElementById('rulerLiveWrap');
+const rulerVideo = document.getElementById('rulerVideo');
+const rulerInput = document.getElementById('rulerInput');
+const rulerCanvas = document.getElementById('rulerCanvas');
+const rulerCtx = rulerCanvas.getContext('2d');
+const liveBadge = document.getElementById('liveBadge');
+const rulerReticle = document.getElementById('rulerReticle');
+const btnCaptureFrame = document.getElementById('btnCaptureFrame');
+const btnStopCamera = document.getElementById('btnStopCamera');
+const btnNewRulerPhoto = document.getElementById('btnNewRulerPhoto');
+const rulerStepCard = document.getElementById('rulerStepCard');
+const rulerInstruction = document.getElementById('rulerInstruction');
+const rulerCalibrateForm = document.getElementById('rulerCalibrateForm');
+const rulerMeasureForm = document.getElementById('rulerMeasureForm');
+const rulerResultCard = document.getElementById('rulerResultCard');
+let rulerState = {};
+let rulerStream = null;
+let liveLoopActive = false;
+let rulerFrozen = false;
+
+/* ---- Starting / stopping the live feed ---- */
+document.getElementById('btnStartCamera').addEventListener('click', startRulerCamera);
+
+async function startRulerCamera(){
+  try{
+    rulerStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width:{ideal:1280}, height:{ideal:720} },
+      audio: false
+    });
+  }catch(err){
+    showToast('Camera unavailable — use Upload a Photo instead');
+    return;
+  }
+  rulerVideo.srcObject = rulerStream;
+  await rulerVideo.play().catch(()=>{});
+
+  const setupSize = ()=>{
+    const maxW = 900;
+    let w = rulerVideo.videoWidth || 1280, h = rulerVideo.videoHeight || 720;
+    if(w > maxW){ h = h*(maxW/w); w = maxW; }
+    rulerCanvas.width = Math.round(w);
+    rulerCanvas.height = Math.round(h);
+  };
+  if(rulerVideo.videoWidth){ setupSize(); }
+  else { rulerVideo.addEventListener('loadedmetadata', setupSize, {once:true}); }
+
+  rulerStartWrap.style.display = 'none';
+  rulerLiveWrap.style.display = 'block';
+  liveBadge.style.display = 'flex';
+  rulerReticle.style.display = 'block';
+  btnCaptureFrame.style.display = 'block';
+  btnStopCamera.style.display = 'block';
+  btnNewRulerPhoto.style.display = 'none';
+  rulerStepCard.style.display = 'none';
+  rulerResultCard.innerHTML = '';
+
+  cameraIsLive = true;
+  rulerFrozen = false;
+  rulerState = { img:null, points:[], calib:null, lastMeasure:null, step:'calibrate', pendingCalibPx:null, pendingCalibPoints:null };
+  if(!liveLoopActive){ liveLoopActive = true; requestAnimationFrame(liveRenderLoop); }
+  showToast('Camera live — tap Capture Frame when ready');
+}
+
+function liveRenderLoop(){
+  if(!cameraIsLive){ liveLoopActive = false; return; }
+  if(rulerVideo.readyState >= 2 && rulerCanvas.width){
+    rulerCtx.drawImage(rulerVideo, 0, 0, rulerCanvas.width, rulerCanvas.height);
+  }
+  requestAnimationFrame(liveRenderLoop);
+}
+
+function stopRulerStream(){
+  if(rulerStream){ rulerStream.getTracks().forEach(t=>t.stop()); rulerStream = null; }
+  cameraIsLive = false;
+}
+
+document.getElementById('btnStopCamera').addEventListener('click', ()=>{
+  stopRulerStream();
+  resetRulerToStart();
+});
+
+document.getElementById('btnUploadInstead').addEventListener('click', ()=> rulerInput.click());
+
+rulerInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=> loadUploadedPhoto(reader.result);
+  reader.onerror = ()=> showToast('Could not read that photo — try again');
+  reader.readAsDataURL(file);
+});
+
+function loadUploadedPhoto(dataUrl){
+  const img = new Image();
+  img.onload = ()=>{
+    const maxW = 900;
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if(w > maxW){ h = h*(maxW/w); w = maxW; }
+    rulerCanvas.width = Math.round(w);
+    rulerCanvas.height = Math.round(h);
+    rulerCtx.drawImage(img, 0, 0, rulerCanvas.width, rulerCanvas.height);
+
+    rulerStartWrap.style.display = 'none';
+    rulerLiveWrap.style.display = 'block';
+    liveBadge.style.display = 'none';
+    rulerReticle.style.display = 'none';
+    btnCaptureFrame.style.display = 'none';
+    btnStopCamera.style.display = 'none';
+    freezeAndStartMeasuring();
+  };
+  img.src = dataUrl;
+}
+
+/* ---- Freezing a live frame to measure on ---- */
+btnCaptureFrame.addEventListener('click', ()=>{
+  cameraIsLive = false; // stops the render loop from overdrawing the frozen frame
+  rulerFrozen = true;
+  liveBadge.style.display = 'none';
+  rulerReticle.style.display = 'none';
+  btnCaptureFrame.style.display = 'none';
+  btnStopCamera.style.display = 'none';
+  freezeAndStartMeasuring();
+  showToast('Frame captured — tap two points on the reference');
+});
+
+function freezeAndStartMeasuring(){
+  const img = new Image();
+  img.onload = ()=>{
+    rulerState = { img, points:[], calib:null, lastMeasure:null, step:'calibrate', pendingCalibPx:null, pendingCalibPoints:null };
+    redrawRulerCanvas();
+    btnNewRulerPhoto.style.display = 'block';
+    rulerStepCard.style.display = 'block';
+    rulerCalibrateForm.style.display = 'block';
+    rulerMeasureForm.style.display = 'none';
+    rulerInstruction.textContent = 'Tap two points along a known-length reference (e.g. a brick course, A4 sheet, tape measure) in the frame.';
+    rulerResultCard.innerHTML = '';
+    document.getElementById('knownLength').value = '';
+  };
+  img.src = rulerCanvas.toDataURL('image/jpeg', 0.88);
+}
+
+function resetRulerToStart(){
+  rulerInput.value = '';
+  rulerLiveWrap.style.display = 'none';
+  rulerStartWrap.style.display = 'block';
+  btnNewRulerPhoto.style.display = 'none';
+  rulerStepCard.style.display = 'none';
+  rulerResultCard.innerHTML = '';
+  rulerState = {};
+}
+
+btnNewRulerPhoto.addEventListener('click', ()=>{
+  if(rulerStream){
+    // camera permission already granted this session — go straight back to live view
+    cameraIsLive = true;
+    rulerFrozen = false;
+    liveBadge.style.display = 'flex';
+    rulerReticle.style.display = 'block';
+    btnCaptureFrame.style.display = 'block';
+    btnStopCamera.style.display = 'block';
+    btnNewRulerPhoto.style.display = 'none';
+    rulerStepCard.style.display = 'none';
+    rulerResultCard.innerHTML = '';
+    rulerState = { img:null, points:[], calib:null, lastMeasure:null, step:'calibrate', pendingCalibPx:null, pendingCalibPoints:null };
+    if(!liveLoopActive){ liveLoopActive = true; requestAnimationFrame(liveRenderLoop); }
+  } else {
+    resetRulerToStart();
+  }
+});
+
+/* ---- Tap-to-measure (identical math whether from live-freeze or upload) ---- */
+function getCanvasPoint(evt){
+  const rect = rulerCanvas.getBoundingClientRect();
+  const scaleX = rulerCanvas.width / rect.width;
+  const scaleY = rulerCanvas.height / rect.height;
+  return {
+    x: (evt.clientX - rect.left) * scaleX,
+    y: (evt.clientY - rect.top) * scaleY
+  };
+}
+
+rulerCanvas.addEventListener('pointerdown', (e)=>{
+  e.preventDefault();
+  if(!rulerState.img || cameraIsLive) return; // ignore taps while the feed is still live
+  const pt = getCanvasPoint(e);
+  rulerState.points.push(pt);
+  redrawRulerCanvas();
+  if(rulerState.points.length === 2){
+    if(rulerState.step === 'calibrate'){
+      finishCalibrationTap();
+    } else {
+      finishMeasureTap();
+    }
+  }
+});
+
+function drawPoint(ctx, p, color){
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 7, 0, Math.PI*2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+}
+function drawMeasureLine(ctx, p1, p2, color){
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  drawPoint(ctx, p1, color);
+  drawPoint(ctx, p2, color);
+}
+function redrawRulerCanvas(){
+  if(!rulerState.img) return;
+  rulerCtx.clearRect(0,0,rulerCanvas.width, rulerCanvas.height);
+  rulerCtx.drawImage(rulerState.img, 0, 0, rulerCanvas.width, rulerCanvas.height);
+  if(rulerState.calib) drawMeasureLine(rulerCtx, rulerState.calib.p1, rulerState.calib.p2, '#2B5C73');
+  if(rulerState.lastMeasure) drawMeasureLine(rulerCtx, rulerState.lastMeasure.p1, rulerState.lastMeasure.p2, '#E8590C');
+  rulerState.points.forEach(p=> drawPoint(rulerCtx, p, rulerState.step==='calibrate' ? '#2B5C73' : '#E8590C'));
+}
+
+function finishCalibrationTap(){
+  const [p1,p2] = rulerState.points;
+  rulerState.pendingCalibPx = Math.hypot(p2.x-p1.x, p2.y-p1.y);
+  rulerState.pendingCalibPoints = [p1,p2];
+  rulerState.points = [];
+  rulerInstruction.textContent = 'Enter the real-world length of that line (or tap a quick reference), then confirm.';
+}
+
+function finishMeasureTap(){
+  const [p1,p2] = rulerState.points;
+  const pxDist = Math.hypot(p2.x-p1.x, p2.y-p1.y);
+  const meters = pxDist / rulerState.calib.pxPerMeter;
+  rulerState.lastMeasure = {p1,p2};
+  rulerState.points = [];
+  redrawRulerCanvas();
+  renderRulerResult(meters);
+}
+
+document.getElementById('chipRow').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.chip');
+  if(!btn) return;
+  document.getElementById('knownLength').value = btn.dataset.len;
+});
+
+document.getElementById('btnSetScale').addEventListener('click', ()=>{
+  if(!rulerState.pendingCalibPoints){
+    showToast('Tap two points on the reference first');
+    return;
+  }
+  const val = parseFloat(document.getElementById('knownLength').value);
+  if(!val || val <= 0){
+    showToast('Enter a valid length in metres');
+    return;
+  }
+  rulerState.calib = {
+    p1: rulerState.pendingCalibPoints[0],
+    p2: rulerState.pendingCalibPoints[1],
+    realLength: val,
+    pxPerMeter: rulerState.pendingCalibPx / val
+  };
+  rulerState.step = 'measure';
+  rulerCalibrateForm.style.display = 'none';
+  rulerMeasureForm.style.display = 'block';
+  document.getElementById('scaleBadge').textContent = `Scale set from a ${val}m reference — tap two new points to measure.`;
+  rulerInstruction.textContent = 'Tap two points anywhere in the frame to measure that distance.';
+  redrawRulerCanvas();
+  showToast('Scale set ✓');
+});
+
+document.getElementById('btnRecalibrate').addEventListener('click', ()=>{
+  rulerState.calib = null;
+  rulerState.lastMeasure = null;
+  rulerState.points = [];
+  rulerState.step = 'calibrate';
+  rulerCalibrateForm.style.display = 'block';
+  rulerMeasureForm.style.display = 'none';
+  rulerResultCard.innerHTML = '';
+  document.getElementById('knownLength').value = '';
+  rulerInstruction.textContent = 'Tap two points along a known-length reference in the frame.';
+  redrawRulerCanvas();
+});
+
+function renderRulerResult(meters){
+  const cm = meters*100;
+  rulerResultCard.innerHTML = `
+    <div class="ai-card">
+      <div class="ai-header"><span class="dot"></span><span class="ai-title">Measured Distance</span></div>
+      <div class="ruler-result-num">${meters.toFixed(2)}<span> m</span></div>
+      <div class="field-note" style="text-align:center;">≈ ${cm.toFixed(0)} cm</div>
+      <div class="send-row">
+        <button id="sendLength">→ Roof Length</button>
+        <button id="sendWidth">→ Roof Width</button>
+        <button id="sendRidge">→ Ridge Length</button>
+        <button id="sendPerimeter">→ Perimeter</button>
+      </div>
+      <button class="btn-secondary" id="btnMeasureAnother" style="margin-top:10px;">Measure Another Distance</button>
+      <div class="ai-disclaimer">Pixel-ratio estimate — accurate only when the reference object and the measured line sit in the same plane, photographed square-on rather than at an angle. This is not true AR/LiDAR measurement.</div>
+    </div>
+  `;
+  document.getElementById('sendLength').addEventListener('click', ()=> sendRulerValue(meters,'roofLength','Roof Length'));
+  document.getElementById('sendWidth').addEventListener('click', ()=> sendRulerValue(meters,'roofWidth','Roof Width'));
+  document.getElementById('sendRidge').addEventListener('click', ()=> sendRulerValue(meters,'ridgeLength','Ridge Length'));
+  document.getElementById('sendPerimeter').addEventListener('click', ()=> sendRulerValue(meters,'perimeter','Perimeter'));
+  document.getElementById('btnMeasureAnother').addEventListener('click', ()=>{
+    rulerState.points = [];
+    redrawRulerCanvas();
+    rulerInstruction.textContent = 'Tap two points to measure another distance.';
+  });
+}
+
+function sendRulerValue(meters, fieldId, label){
+  const field = document.getElementById(fieldId);
+  if(field){
+    field.value = meters.toFixed(2);
+    showToast(`Sent ${meters.toFixed(2)} m → ${label}`);
+  }
+}
+
+
+/* ============================================================
+   MATERIAL CALCULATOR (metric)
+============================================================ */
+document.getElementById('calcMethod').addEventListener('change', (e)=>{
+  const isFootprint = e.target.value === 'footprint';
+  document.getElementById('footprintInputs').style.display = isFootprint ? 'block':'none';
+  document.getElementById('areaInputs').style.display = isFootprint ? 'none':'block';
+});
+
+document.getElementById('calcPitch').addEventListener('input', (e)=>{
+  document.getElementById('calcPitchVal').textContent = parseFloat(e.target.value).toFixed(1)+'°';
+});
+
+document.getElementById('wasteFactor').addEventListener('input', (e)=>{
+  document.getElementById('wasteVal').textContent = e.target.value+'%';
+});
+
+document.getElementById('marginPct').addEventListener('input', (e)=>{
+  document.getElementById('marginVal').textContent = e.target.value+'%';
+});
+document.getElementById('vatPct').addEventListener('input', (e)=>{
+  document.getElementById('vatVal').textContent = e.target.value+'%';
+});
+
+let lastCalc = null;
+
+function pitchMultiplier(degrees){
+  // surface area = footprint area / cos(pitch angle)
+  const rad = degrees * Math.PI/180;
+  return 1/Math.cos(rad);
+}
+
+document.getElementById('btnCalculate').addEventListener('click', ()=>{
+  const method = document.getElementById('calcMethod').value;
+  const pitch = parseFloat(document.getElementById('calcPitch').value);
+  const waste = parseFloat(document.getElementById('wasteFactor').value) / 100;
+  const ridgeLen = parseFloat(document.getElementById('ridgeLength').value) || 0;
+  const perimeter = parseFloat(document.getElementById('perimeter').value) || 0;
+  const matSelect = document.getElementById('material');
+  const matOpt = matSelect.options[matSelect.selectedIndex];
+  const perM2 = parseFloat(matOpt.dataset.perm2); // tiles per m², 0 = sheeting (priced per m²)
+  const matLabel = matOpt.text;
+  const isTile = (matOpt.value === 'concrete' || matOpt.value === 'clay');
+
+  let footprintArea, surfaceArea, mult;
+  if(method === 'footprint'){
+    const L = parseFloat(document.getElementById('roofLength').value) || 0;
+    const W = parseFloat(document.getElementById('roofWidth').value) || 0;
+    footprintArea = L*W;
+    mult = pitchMultiplier(pitch);
+    surfaceArea = footprintArea * mult;
+  } else {
+    surfaceArea = parseFloat(document.getElementById('roofArea').value) || 0;
+    mult = pitchMultiplier(pitch);
+    footprintArea = surfaceArea / mult;
+  }
+
+  const surfaceWithWaste = surfaceArea * (1+waste);
+  const areaRaw = surfaceArea;
+
+  const tilesNeeded = isTile ? Math.ceil(surfaceWithWaste * perM2) : null;
+  const sheetingM2 = !isTile ? Math.ceil(surfaceWithWaste*10)/10 : null;
+
+  const underlaymentRolls = Math.ceil(surfaceWithWaste / 90); // membrane roll ≈ 90 m² coverage
+  const battenLm = isTile ? Math.ceil(surfaceWithWaste * 3) : 0; // ≈3 lm batten per m² at std tile gauge
+  const nailKg = Math.ceil(surfaceWithWaste * (isTile ? 0.18 : 0.05) * 10)/10; // clout nails vs roofing screws
+  const ridgeM = Math.ceil(ridgeLen);
+  const flashingM = Math.ceil(perimeter);
+
+  lastCalc = {
+    method, pitch, mult, footprintArea, surfaceArea, surfaceWithWaste, areaRaw,
+    waste, matLabel, matValue:matOpt.value, isTile, tilesNeeded, sheetingM2,
+    underlaymentRolls, battenLm, nailKg, ridgeM, flashingM, ridgeLen, perimeter
+  };
+
+  renderCalcResults(lastCalc);
+  showToast('Materials calculated ✓');
+  renderQuotePreview(); // keep in sync if quote tab already has pricing
+});
+
+function renderCalcResults(c){
+  const el = document.getElementById('calcResults');
+  const matRow = c.isTile
+    ? `<tr><td class="item-name">${c.matLabel}</td><td><span class="qty-badge">${c.tilesNeeded} tiles</span></td></tr>`
+    : `<tr><td class="item-name">${c.matLabel}</td><td><span class="qty-badge">${c.sheetingM2.toFixed(1)} m²</span></td></tr>`;
+  const battenRow = c.isTile
+    ? `<tr><td class="item-name">Roof Battens (38×38mm)</td><td><span class="qty-badge">${c.battenLm} m</span></td></tr>`
+    : '';
+
+  el.innerHTML = `
+    <h2 class="section-title">Results</h2>
+    <div class="card">
+      <div class="stat-grid">
+        <div class="stat-box"><div class="num">${c.areaRaw.toFixed(1)}</div><div class="lbl">m² (Actual)</div></div>
+        <div class="stat-box"><div class="num">${c.surfaceWithWaste.toFixed(1)}</div><div class="lbl">m² (+ Waste)</div></div>
+      </div>
+      <div class="field-note">
+        Footprint ${c.footprintArea.toFixed(1)} m² × pitch multiplier ${c.mult.toFixed(3)} (${c.pitch.toFixed(1)}°) =
+        ${c.surfaceArea.toFixed(1)} m² roof surface. +${(c.waste*100).toFixed(0)}% waste →
+        ${c.surfaceWithWaste.toFixed(1)} m² ordered.
+      </div>
+
+      <table class="results" style="margin-top:14px;">
+        <tr><th>Material</th><th>Quantity</th></tr>
+        ${matRow}
+        ${battenRow}
+        <tr><td class="item-name">Sisalation / Reflective Underlay</td><td><span class="qty-badge">${c.underlaymentRolls} rolls</span></td></tr>
+        <tr><td class="item-name">Roofing Nails / Screws</td><td><span class="qty-badge">${c.nailKg} kg</span></td></tr>
+        <tr><td class="item-name">Ridge Capping</td><td><span class="qty-badge">${c.ridgeM} m</span></td></tr>
+        <tr><td class="item-name">Barge Board / Flashing</td><td><span class="qty-badge">${c.flashingM} m</span></td></tr>
+      </table>
+    </div>
+    <button class="btn-secondary" id="btnToQuote">Send to Quote Builder →</button>
+  `;
+  document.getElementById('btnToQuote').addEventListener('click', ()=>{
+    document.querySelector('[data-tab="quote"]').click();
+    renderQuotePreview();
+  });
+}
+
+/* ============================================================
+   QUOTE BUILDER (ZAR)
+============================================================ */
+['priceCover','priceBatten','priceUnderlayment','priceRidge','priceNail','priceFlashing','laborRate','marginPct','vatPct'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderQuotePreview);
+});
+
+function computeQuoteLineItems(){
+  if(!lastCalc) return null;
+  const c = lastCalc;
+  const pCover = parseFloat(document.getElementById('priceCover').value)||0;
+  const pBatten = parseFloat(document.getElementById('priceBatten').value)||0;
+  const pU = parseFloat(document.getElementById('priceUnderlayment').value)||0;
+  const pR = parseFloat(document.getElementById('priceRidge').value)||0;
+  const pN = parseFloat(document.getElementById('priceNail').value)||0;
+  const pF = parseFloat(document.getElementById('priceFlashing').value)||0;
+  const labor = parseFloat(document.getElementById('laborRate').value)||0;
+  const margin = parseFloat(document.getElementById('marginPct').value)/100;
+  const vat = parseFloat(document.getElementById('vatPct').value)/100;
+
+  const items = [];
+  if(c.isTile){
+    items.push({name:c.matLabel, qty:c.tilesNeeded, unit:'tiles', unitPrice:pCover, total:c.tilesNeeded*pCover});
+    items.push({name:'Roof Battens (38×38mm)', qty:c.battenLm, unit:'m', unitPrice:pBatten, total:c.battenLm*pBatten});
+  } else {
+    items.push({name:c.matLabel, qty:c.sheetingM2, unit:'m²', unitPrice:pCover, total:c.sheetingM2*pCover});
+  }
+  items.push({name:'Sisalation / Reflective Underlay', qty:c.underlaymentRolls, unit:'rolls', unitPrice:pU, total:c.underlaymentRolls*pU});
+  items.push({name:'Ridge Capping', qty:c.ridgeM, unit:'m', unitPrice:pR, total:c.ridgeM*pR});
+  items.push({name:'Roofing Nails / Screws', qty:c.nailKg, unit:'kg', unitPrice:pN, total:c.nailKg*pN});
+  items.push({name:'Barge Board / Flashing', qty:c.flashingM, unit:'m', unitPrice:pF, total:c.flashingM*pF});
+  items.push({name:'Labour & Installation', qty:c.surfaceWithWaste, unit:'m²', unitPrice:labor, total:c.surfaceWithWaste*labor});
+
+  const materialsSubtotal = items.reduce((s,i)=>s+i.total,0);
+  const marginAmt = materialsSubtotal * margin;
+  const preVat = materialsSubtotal + marginAmt;
+  const vatAmt = preVat * vat;
+  const grandTotal = preVat + vatAmt;
+
+  return {items, materialsSubtotal, marginAmt, marginPct:margin, vatAmt, vatPct:vat, preVat, grandTotal, c};
+}
+
+function renderQuotePreview(){
+  const el = document.getElementById('quotePreview');
+  const q = computeQuoteLineItems();
+  if(!q){
+    el.innerHTML = `<div class="empty-state"><div class="big">No Estimate Yet</div><p>Run the Material Calculator tab first — your itemised quote builds automatically from those results.</p></div>`;
+    return;
+  }
+  let rows = q.items.map(i=>`
+    <div class="line-item">
+      <div>
+        <div class="li-name">${i.name}</div>
+        <div class="li-sub">${fmtQty(i.qty)} ${i.unit} × ${fmtR(i.unitPrice)}</div>
+      </div>
+      <div class="li-price">${fmtR(i.total)}</div>
+    </div>
+  `).join('');
+
+  el.innerHTML = `
+    ${rows}
+    <div class="line-item">
+      <div class="li-name">Overhead &amp; Profit (${(q.marginPct*100).toFixed(0)}%)</div>
+      <div class="li-price">${fmtR(q.marginAmt)}</div>
+    </div>
+    <div class="line-item" style="border-bottom:none;">
+      <div class="li-name">VAT (${(q.vatPct*100).toFixed(1)}%)</div>
+      <div class="li-price">${fmtR(q.vatAmt)}</div>
+    </div>
+    <div class="grand-total">
+      <div class="gt-label">Total Estimate</div>
+      <div class="gt-num">${fmtR(q.grandTotal)}</div>
+    </div>
+    <div class="vat-note">Price includes VAT at ${(q.vatPct*100).toFixed(1)}%. Estimate only — confirm final pricing on-site.</div>
+  `;
+}
+function fmtQty(n){
+  return (n % 1 === 0) ? n : n.toFixed(1);
+}
+
+/* ============================================================
+   PDF GENERATION
+============================================================ */
+document.getElementById('btnGeneratePDF').addEventListener('click', ()=>{
+  const q = computeQuoteLineItems();
+  if(!q){
+    showToast('Run the Material Calculator first');
+    return;
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const pageW = doc.internal.pageSize.getWidth();
+  const margin = 48;
+  let y = 56;
+
+  const company = document.getElementById('companyName').value || 'Your Roofing Company';
+  const quoteNum = document.getElementById('quoteNum').value || ('Q-'+Date.now().toString().slice(-6));
+  const custName = document.getElementById('custName').value || 'Customer Name';
+  const custPhone = document.getElementById('custPhone').value || '—';
+  const custAddr = document.getElementById('custAddr').value || '—';
+  const today = new Date().toLocaleDateString('en-ZA');
+
+  // Header bar
+  doc.setFillColor(32,36,43);
+  doc.rect(0,0,pageW,70,'F');
+  doc.setFillColor(232,89,12);
+  doc.rect(0,66,pageW,4,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(20);
+  doc.text(company, margin, 42);
+  doc.setFontSize(10);
+  doc.setFont('helvetica','normal');
+  doc.text('Roofing Estimate / Quote (ZAR)', margin, 58);
+
+  doc.setTextColor(20,24,29);
+  y = 100;
+  doc.setFontSize(10);
+  doc.setFont('helvetica','bold');
+  doc.text('QUOTE #', margin, y);
+  doc.text('DATE', pageW-margin-150, y);
+  doc.setFont('helvetica','normal');
+  doc.text(quoteNum, margin, y+14);
+  doc.text(today, pageW-margin-150, y+14);
+
+  y += 40;
+  doc.setDrawColor(210,207,195);
+  doc.line(margin, y, pageW-margin, y);
+  y += 22;
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(11);
+  doc.text('PREPARED FOR', margin, y);
+  y += 16;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(10);
+  doc.text(custName, margin, y); y+=14;
+  doc.text(custAddr, margin, y); y+=14;
+  doc.text(custPhone, margin, y); y+=14;
+
+  y += 12;
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(11);
+  doc.text('ROOF SPECIFICATIONS', margin, y);
+  y += 16;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(10);
+  const c = q.c;
+  const specLines = [
+    `Pitch: ${c.pitch.toFixed(1)}°  |  Roof Surface Area: ${c.surfaceArea.toFixed(1)} m²  |  Area (w/ waste): ${c.surfaceWithWaste.toFixed(1)} m²`,
+    `Waste Factor: ${(c.waste*100).toFixed(0)}%  |  Roof Covering: ${c.matLabel}`
+  ];
+  specLines.forEach(line=>{ doc.text(line, margin, y); y+=14; });
+
+  y += 14;
+  // Table header
+  doc.setFillColor(20,24,29);
+  doc.rect(margin, y, pageW-margin*2, 22, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(9);
+  doc.text('ITEM', margin+8, y+15);
+  doc.text('QTY', pageW-margin-200, y+15);
+  doc.text('UNIT R', pageW-margin-130, y+15);
+  doc.text('TOTAL', pageW-margin-58, y+15);
+  y += 22;
+
+  doc.setTextColor(20,24,29);
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9.5);
+  let rowShade = false;
+  q.items.forEach(item=>{
+    if(rowShade){
+      doc.setFillColor(246,244,238);
+      doc.rect(margin, y, pageW-margin*2, 20, 'F');
+    }
+    doc.text(item.name, margin+8, y+14);
+    doc.text(`${fmtQty(item.qty)} ${item.unit}`, pageW-margin-200, y+14);
+    doc.text(`R${item.unitPrice.toFixed(2)}`, pageW-margin-130, y+14);
+    doc.text(`R${item.total.toFixed(2)}`, pageW-margin-58, y+14);
+    y += 20;
+    rowShade = !rowShade;
+  });
+
+  y += 6;
+  doc.setDrawColor(20,24,29);
+  doc.line(margin, y, pageW-margin, y);
+  y += 18;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(10);
+  doc.text('Materials & Labour Subtotal', margin, y);
+  doc.text(`R${q.materialsSubtotal.toFixed(2)}`, pageW-margin-58, y);
+  y += 16;
+  doc.text(`Overhead & Profit (${(q.marginPct*100).toFixed(0)}%)`, margin, y);
+  doc.text(`R${q.marginAmt.toFixed(2)}`, pageW-margin-58, y);
+  y += 16;
+  doc.text(`VAT (${(q.vatPct*100).toFixed(1)}%)`, margin, y);
+  doc.text(`R${q.vatAmt.toFixed(2)}`, pageW-margin-58, y);
+  y += 22;
+
+  doc.setFillColor(232,89,12);
+  doc.rect(margin, y-14, pageW-margin*2, 30, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(13);
+  doc.text('TOTAL ESTIMATE (incl. VAT)', margin+8, y+6);
+  doc.text(`R ${q.grandTotal.toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2})}`, pageW-margin-160, y+6);
+
+  y += 46;
+  doc.setTextColor(90,97,105);
+  doc.setFont('helvetica','italic');
+  doc.setFontSize(8.5);
+  doc.text('This estimate is based on field measurements and is subject to final inspection.', margin, y);
+  y += 12;
+  doc.text('Valid for 30 days from date of issue. Material prices subject to market availability and VAT changes.', margin, y);
+
+  const filename = `Roof-Quote-${(custName||'customer').replace(/\s+/g,'-')}-${quoteNum}.pdf`;
+  doc.save(filename);
+  showToast('PDF saved: '+filename);
+});
+
+/* ============================================================
+   PWA — register service worker for offline / installable app
+============================================================ */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* fine if it fails, app still works online */ });
+  });
+}
+</script>
+</body>
+</html>
